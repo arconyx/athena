@@ -23,15 +23,15 @@ type Context<'a> = poise::Context<'a, Data, errors::Error>;
 #[tokio::main]
 async fn main() {
     // Load the discord token. If it doesn't exist then panic.
-    let token = std::env::var("DISCORD_TOKEN").expect("missing DISCORD_TOKEN");
+    let token = std::env::var("DISCORD_TOKEN").expect("$DISCORD_TOKEN not set");
 
     // Load the database URL. If it doesn't exist return an empty string
     // which should mean we use the tokio-postgres defaults.
-    let data_path = std::env::var("DATABASE_URL").unwrap_or_default();
+    let data_path = std::env::var("DATABASE_URL").expect("$DATABASE_URL not set");
     let database = Arc::new(
         reminders::ReminderDatabase::connect(data_path)
             .await
-            .unwrap(),
+            .expect("Unable to connect to database"),
     );
     // make a clone of the database for use in the closure below
     // this needs to happen here because rust spots errors if we try to `database.clone` in the framework setup
@@ -64,7 +64,7 @@ async fn main() {
     let mut client = serenity::ClientBuilder::new(token, intents)
         .framework(framework)
         .await
-        .unwrap();
+        .expect("Unable to create serenity client for Discord");
 
     // Spawn the reminder tasks
     // We do it now so we can pass it the bot and reuse its cache
@@ -76,7 +76,10 @@ async fn main() {
     }
 
     // Start the client
-    client.start().await.unwrap();
+    client
+        .start()
+        .await
+        .expect("Unable to start serenity client");
 }
 
 async fn watchdog(send_period: std::time::Duration) {
