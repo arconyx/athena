@@ -2,6 +2,7 @@ use super::errors::Error;
 use super::Context;
 use crate::serenity;
 use chrono::{DateTime, Duration, TimeDelta, Utc};
+use log::{error, info};
 use poise::serenity_prelude::UserId;
 use poise::serenity_prelude::{futures::future, CreateEmbed, CreateMessage};
 use std::sync::Arc;
@@ -61,7 +62,7 @@ impl ReminderDatabase {
         // Spawn it off to run on its own so it isn't blocking the main thread forever.
         tokio::spawn(async move {
             if let Err(e) = connection.await {
-                eprintln!("connection error: {e}");
+                error!("Database connection error: {e}");
             }
         });
 
@@ -236,13 +237,15 @@ async fn send_and_remove_reminder(
     bot: Arc<serenity::Http>,
     reminder: Reminder,
 ) {
+    let reminder_id = reminder.id;
     if let Err(e) = send_reminder(bot, &reminder).await {
-        println!("Unable to send reminder: {e:?}");
+        error!("Unable to send reminder: {e:?}");
         return;
     }
     if let Err(e) = database.remove_reminder(reminder).await {
-        println!("Unable to remove reminder: {e:?}");
+        error!("Unable to remove reminder: {e:?}");
     }
+    info!("Sent reminder {}", reminder_id);
 }
 
 /// Sleep until a reminder is due, then deliver it and remove it from the database
@@ -261,7 +264,7 @@ async fn sleeping_reminder(
     let duration = match delta.to_std() {
         Ok(v) => v,
         Err(e) => {
-            println!("Unable to calculate reminder instant: {e}");
+            error!("Unable to calculate reminder instant: {e}");
             return;
         }
     };
@@ -277,14 +280,16 @@ pub(crate) async fn spawn_reminder_tasks(
     bot: Arc<serenity::Http>,
 ) {
     let Ok(rows) = database.get_reminders().await else {
-        println!("Unable to get reminders");
+        error!("Unable to get reminders");
         return;
     };
+    let reminder_count = rows.len();
 
     for ele in rows {
         let reminder = Reminder::from_row(&ele);
         tokio::spawn(sleeping_reminder(database.clone(), bot.clone(), reminder));
     }
+    info!("Spawned tasks for {} reminders", reminder_count)
 }
 
 /// Create a reminder about something

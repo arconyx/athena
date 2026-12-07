@@ -1,5 +1,6 @@
 use crate::dice::roll;
 use crate::quake::quake;
+use log::info;
 use poise::serenity_prelude::{self as serenity};
 use sd_notify::NotifyState;
 use std::sync::Arc;
@@ -22,6 +23,14 @@ type Context<'a> = poise::Context<'a, Data, errors::Error>;
 /// Entry point. Setup and launch the bot.
 #[tokio::main]
 async fn main() {
+    let _ = env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("error,athena=info,serenity=warn,poise=warn"),
+    )
+    // systemd logs timestamps for us
+    .format_timestamp(None)
+    .init();
+    info!("Athena starting");
+
     // Load the discord token. If it doesn't exist then panic.
     let token = std::env::var("DISCORD_TOKEN").expect("$DISCORD_TOKEN not set");
 
@@ -33,9 +42,12 @@ async fn main() {
             .await
             .expect("Unable to connect to database"),
     );
-    // make a clone of the database for use in the closure below
-    // this needs to happen here because rust spots errors if we try to `database.clone` in the framework setup
-    // well there'll be an actual reason, but i'm just trusting the compiler
+    info!("Connected to database");
+
+    // make a clone of the database for use in the closure below this needs to
+    // happen here because rust spots errors if we try to `database.clone` in
+    // the framework setup well there'll be an actual reason, but i'm just
+    // trusting the compiler
     let db = database.clone();
 
     // prepare the bot frameowrk
@@ -53,6 +65,7 @@ async fn main() {
                 poise::builtins::register_globally(ctx, &framework.options().commands).await?;
                 // Failures will be handled by systemd if it doesn't hear from us
                 let _ = sd_notify::notify(&[NotifyState::Ready]);
+                info!("Discord client ready");
                 // Setup the user data struct
                 Ok(Data { database: db })
             })
@@ -76,6 +89,7 @@ async fn main() {
     }
 
     // Start the client
+    info!("Starting Discord client");
     client
         .start()
         .await
@@ -83,6 +97,10 @@ async fn main() {
 }
 
 async fn watchdog(send_period: std::time::Duration) {
+    info!(
+        "Spawning watchdog with send interval {}us",
+        send_period.as_micros()
+    );
     let mut interval = tokio::time::interval(send_period);
     // If we miss a tick then fire immediately and restart the interval from there
     // The other options are burst, where we'd send multiple unncessary messages

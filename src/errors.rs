@@ -1,5 +1,6 @@
 use super::Data;
 use crate::{serenity, Context};
+use log::error;
 use poise::FrameworkError;
 
 /// Standard type for errors
@@ -19,7 +20,7 @@ pub(crate) async fn on_error(error: FrameworkError<'_, Data, Error>) {
 /// Send an error message to Discord in response to a com,amd
 async fn send_error_message(ctx: Context<'_>, error: Error) {
     // log the error locally first
-    println!("Error in command `{}`: {:?}", ctx.command().name, error,);
+    error!("Error in command `{}`: {:?}", ctx.command().name, error,);
     // then try to tell the user about it
     if let Err(e) = ctx
         .send(
@@ -35,13 +36,13 @@ async fn send_error_message(ctx: Context<'_>, error: Error) {
         // if we've gotten here something has gone wrong telling the user
         // log that too so the admin might notice one day
         // (probably not though)
-        println!("Error while reporting error: {e}");
+        error!("Error while reporting error: {e}");
     }
 }
 
 // Delegate to poise and print an error to the lgos if that fails
 async fn delegate_to_default_handler(error: FrameworkError<'_, Data, Error>) {
     if let Err(e) = poise::builtins::on_error(error).await {
-        println!("Error while handling error: {e}");
+        error!("Error while handling error: {e}");
     }
 }

@@ -36,4 +36,5 @@ mkShell {
   PGDATA = "${pg_path}/data";
   PGHOST = "${pg_path}/sockets";
   shellHook = "echo To start a dev database use './start-postgres.sh'";
+  RUST_LOG = "warn,athena=debug,serenity=warn,poise=warn";
 }
