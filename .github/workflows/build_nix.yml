@@ -25,4 +25,4 @@ jobs:
           restore-prefixes-first-match: |
             nix-${{ runner.os }}-${{ hashFiles('**/*.nix', '**/flake.lock') }}-
             nix-${{ runner.os }}-
-      - run: nix build -L
+      - run: nix build --print-build-logs --print-out-paths --show-trace
