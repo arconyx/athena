@@ -1,9 +1,9 @@
 use crate::dice::roll;
 use crate::quake::quake;
-use log::info;
+use log::{debug, info};
 use poise::serenity_prelude::{self as serenity};
 use sd_notify::NotifyState;
-use std::sync::Arc;
+use std::{fs, sync::Arc};
 
 mod dice;
 mod errors;
@@ -31,8 +31,21 @@ async fn main() {
     .init();
     info!("Athena starting");
 
-    // Load the discord token. If it doesn't exist then panic.
-    let token = std::env::var("DISCORD_TOKEN").expect("$DISCORD_TOKEN not set");
+    // Load the discord token from a file named token supplied through
+    // the systemd credentials directory.
+    // If CREDENTIALS_DIRECTORY is unset then fallback on the DISCORD_TOKEN env
+    // var. If that fails then panic.
+    let raw_token = if let Ok(cred_dir) = std::env::var("CREDENTIALS_DIRECTORY") {
+        let cred_file = format!("{cred_dir}/token");
+        debug!("Loading Discord token from {cred_file}");
+        fs::read_to_string(cred_file)
+            .expect("Unable to read Discord token from $CREDENTIALS_DIRECTORY/token")
+    } else {
+        debug!("$CREDENTIALS_DIRECTORY not set, falling back on $DISCORD_TOKEN");
+        std::env::var("DISCORD_TOKEN")
+            .expect("$CREDENTIALS_DIRECTORY and $DISCORD_TOKEN not set. At least one is required.")
+    };
+    let token = raw_token.trim();
 
     // Load the database URL. If it doesn't exist return an empty string
     // which should mean we use the tokio-postgres defaults.

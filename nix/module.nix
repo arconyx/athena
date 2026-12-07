@@ -22,12 +22,17 @@ in
         for details on the format
       '';
     };
-    discordToken = lib.mkOption {
-      type = lib.types.str;
-      example = "XAASFA-FDAFAF";
-      # TODO: Find a more secure alternative,
-      # probably using a key file  and systemd credentials
-      description = "Discord bot token";
+    discordTokenFile = lib.mkOption {
+      type = lib.types.pathWith {
+        inStore = false;
+        absolute = true;
+      };
+      example = "/etc/athena/discord_token.txt";
+      description = ''
+        Absolute path to Discord token on system.
+
+        File can be named anything but must contain only the token.
+      '';
     };
   };
 
@@ -61,6 +66,8 @@ in
         Type = "notify";
         Restart = "on-failure";
         ExecStart = "${pkg}/bin/athena";
+
+        LoadCredential = "token:${cfg.discordTokenFile}";
 
         RestartSec = 5;
         RestartSteps = 6;
@@ -100,7 +107,6 @@ in
       };
 
       environment = {
-        DISCORD_TOKEN = cfg.discordToken;
         DATABASE_URL = cfg.databaseUrl;
       };
     };
