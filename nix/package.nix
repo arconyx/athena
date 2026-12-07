@@ -15,5 +15,8 @@ rustPlatform.buildRustPackage {
 
   buildInputs = [ aws-lc ];
 
-  cargoLock.lockFile = ./../Cargo.lock;
+  cargoLock = {
+    lockFile = ./../Cargo.lock;
+    outputHashes."tyche-0.3.1" = "sha256-wChf9hjN/xoRVxBgpyDtzHVFy2oR/9PUg9lrR7lBnRQ=";
+  };
 }

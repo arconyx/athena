@@ -14,7 +14,7 @@ tokio-postgres = { version = "0.7.19", features = [
     "with-chrono-0_4",
     "with-time-0_3",
 ] }
-tyche = "0.3.1"
+tyche = { git = "https://github.com/Gawdl3y/tyche-rs.git" }
 
 [profile.release]
 strip = true
