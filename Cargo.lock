@@ -1437,7 +1437,6 @@ dependencies = [
  "chrono",
  "fallible-iterator",
  "postgres-protocol",
- "time",
 ]
 
 [[package]]
