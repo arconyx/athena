@@ -1,6 +1,7 @@
 use crate::dice::roll;
 use crate::quake::quake;
 use poise::serenity_prelude::{self as serenity};
+use sd_notify::NotifyState;
 use std::sync::Arc;
 
 mod dice;
@@ -50,6 +51,8 @@ async fn main() {
         .setup(|ctx, _ready, framework| {
             Box::pin(async move {
                 poise::builtins::register_globally(ctx, &framework.options().commands).await?;
+                // Failures will be handled by systemd if it doesn't hear from us
+                let _ = sd_notify::notify(&[NotifyState::Ready]);
                 // Setup the user data struct
                 Ok(Data { database: db })
             })
@@ -67,6 +70,25 @@ async fn main() {
     // We do it now so we can pass it the bot and reuse its cache
     reminders::spawn_reminder_tasks(database.clone(), client.http.clone()).await;
 
+    // Pacify the systemd watchdog
+    if let Some(watchdog_timeout_period) = sd_notify::watchdog_enabled() {
+        tokio::spawn(watchdog(watchdog_timeout_period / 2));
+    }
+
     // Start the client
     client.start().await.unwrap();
+}
+
+async fn watchdog(send_period: std::time::Duration) {
+    let mut interval = tokio::time::interval(send_period);
+    // If we miss a tick then fire immediately and restart the interval from there
+    // The other options are burst, where we'd send multiple unncessary messages
+    // and skip where we'd wait for the next interval and possibly timeout in
+    // the process.
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        interval.tick().await;
+        // Failures will be handled by systemd watchdog timeout
+        let _ = sd_notify::notify(&[NotifyState::Watchdog]);
+    }
 }

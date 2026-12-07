@@ -58,11 +58,22 @@ in
       startLimitBurst = 2;
 
       serviceConfig = {
-        Type = "exec";
+        Type = "notify";
         Restart = "on-failure";
         ExecStart = "${pkg}/bin/athena";
+
         RestartSec = 5;
-        TimeoutStopSec = 900;
+        RestartSteps = 6;
+        RestartMaxDelaySec = 600;
+
+        # May also need to set StartLimits in the unit settings to cap
+        # max restarts, else this will loop endlessly.
+        # But if we're down because of (e.g) a network failure that'll be
+        # helpful for getting us back online as soon as possible.
+
+        TimeoutStopSec = 90;
+        TimeoutStartSec = 30;
+        WatchdogSec = 30;
 
         User = "athena";
         Group = "athena";
